@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WORLD DOMINATION 3D</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#10283d">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07111d;color:white;font-family:Arial}
+header{padding:10px 12px;background:#10283d;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+h1{font-size:18px;margin:0}
+.hud{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:#1b354b;padding:7px;border-radius:9px;font-size:13px}
+main{height:calc(100vh - 56px);min-height:550px;display:grid;grid-template-columns:1fr 290px}
+#mapwrap{position:relative;height:100%;min-width:0;overflow:hidden;background:#07111d}
+#map{height:100%;width:100%}
+#quick{position:absolute;left:8px;bottom:14px;z-index:20;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+#quick button{width:46px;height:46px;padding:0;margin:0;border-radius:50%;font-size:20px;box-shadow:0 2px 8px #0009}
+#quick button.off{opacity:.45}
+#qinfo{position:absolute;right:8px;top:8px;z-index:20;background:#10283dd9;padding:6px 10px;border-radius:9px;font-size:12px;max-width:65%;pointer-events:none}
+aside{padding:12px;background:#102236;overflow:auto}
+.card{background:#1a3046;border:1px solid #31516b;border-radius:12px;padding:12px;margin:10px 0}
+button,select,input{width:100%;padding:11px;margin:5px 0;border:0;border-radius:9px;font-weight:bold;font-size:15px}
+input{background:#0c1b2a;color:white}
+button{background:#d83c4c;color:white}
+.blue{background:#187e9d}
+.gray{background:#555!important}
+select{background:#0c1b2a;color:white}
+.small{font-size:12px;color:#b5c9d8;line-height:1.5}
+.country{font-size:19px;font-weight:bold;margin:6px 0}
+#log{max-height:120px;overflow:auto;font-size:12px;line-height:1.5}
+.troop-badge{font-size:18px;background:#d99b26;border:2px solid white;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;position:relative;margin:-17px 0 0 -17px;pointer-events:none}
+.troop-badge.ai{background:#b82626}
+.troop-badge.ally{background:#1c7fb8}
+.troop-count{position:absolute;right:-10px;top:-9px;background:#222;color:white;border-radius:7px;padding:2px 4px;font-size:10px}
+#lobby,#menu,#banner{position:fixed;inset:0;z-index:3000;background:#101923ee;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px}
+#banner{display:none;font-size:26px;background:#000c}
+#lobby .box,#menu .box{background:#172635;padding:22px;border-radius:14px;width:310px;max-width:92vw;text-align:left}
+#menu button{background:#2e8b57}
+#menu button:disabled{background:#555}
+#menu{display:none}
+.rbtn{display:flex;justify-content:space-between;background:#187e9d!important;text-align:left}
+#joinErr{color:#ff8a8a;font-size:13px;min-height:16px}
+@media(max-width:700px){main{height:auto;grid-template-columns:1fr;grid-template-rows:60vh auto}#mapwrap{height:60vh}}
+</style>
+</head>
+<body>
+<div id="lobby"><div class="box">
+<h2>🌍 Serverlar</h2>
+<div id="rlist"></div>
+<div id="lstat" class="small" style="margin:8px 0;color:#ffd54a">Serverga ulanmoqda...</div>
+<div class="small">Har bir serverda alohida o‘yin, 7 tagacha o‘yinchi.</div>
+</div></div>
+<div id="menu"><div class="box">
+<h2>🌍 WORLD DOMINATION 3D</h2>
+<div class="small">Har bir do‘st o‘z davlatini tanlaydi, dushman — AI.</div>
+<input id="pname" maxlength="16" placeholder="Ismingiz">
+<select id="myCountry"></select>
+<button id="join" disabled>Xarita yuklanmoqda...</button>
+<div id="joinErr"></div>
+<button class="gray" id="backLobby">← Serverlar</button>
+</div></div>
+<div id="banner"><div id="bannerText"></div><button id="again" style="width:220px;margin-top:20px">Yangi o‘yin</button></div>
+
+<header>
+<h1>🌍 WORLD DOMINATION 3D <span id="conn">🔴</span> <span id="rname" class="small"></span></h1>
+<div class="hud">
+<div class="chip">💰 <b id="money">0</b></div>
+<div class="chip">🪖 <b id="soldiers">0</b></div>
+<div class="chip">🟡 <b id="pc">0</b></div>
+<div class="chip">🔴 <b id="ac">0</b></div>
+<div class="chip">🤖 <b id="asol">0</b></div>
+</div>
+</header>
+<main>
+<div id="mapwrap">
+<div id="map"></div>
+<div id="qinfo">📍 Davlat tanlanmagan</div>
+<div id="quick">
+<button id="q_attack" title="Jang">⚔️</button>
+<button id="q_buy" title="Maxsus savdo">💵</button>
+<button class="blue" id="q_dip" title="Muzokara">🤝</button>
+<button class="blue" id="q_train" title="50 askar">🪖</button>
+<button class="gray" id="q_troops" title="Askarlarni ko'rsatish/yashirish">👁</button>
+<button class="gray" id="q_home" title="Mening davlatim">🏠</button>
+<button class="gray" id="q_sel" title="Tanlangan davlatga">🎯</button>
+</div>
+</div>
+<aside>
+<div class="card">
+<div class="small">Tanlangan davlat</div>
+<div class="country" id="selected">—</div>
+<div class="small" id="details"></div>
+<div class="small" id="price"></div>
+</div>
+<div class="card">
+<b>💰 Hudud sotib olish</b>
+<button id="dip">🤝 Muzokara</button>
+<button class="blue" id="buy">💵 Maxsus savdo</button>
+</div>
+<div class="card">
+<b>⚔️ Harbiy qo‘mondonlik</b>
+<button id="attack">Jangni boshlash</button>
+<button class="blue" id="train">🪖 50 askar · 500</button>
+<button class="gray" id="toggleTroops">👁 Askarlar: ko‘rinadi</button>
+</div>
+<div class="card">
+<b>👥 O‘yinchilar</b>
+<div class="small" id="plist"></div>
+</div>
+<div class="card">
+<b>🤖 AI qiyinligi</b>
+<select id="level">
+<option value="easy">😊 Oson</option>
+<option value="medium">😐 O‘rta</option>
+<option value="hard">😈 Qiyin</option>
+</select>
+<button class="gray" id="leave">🔙 Serverlar ro‘yxati</button>
+<div class="small">Hamma uchun umumiy. 🟡 sizniki, 🔵 do‘stlar, 🔴 AI. Globusni barmoq bilan aylantiring, ikki barmoq bilan yaqinlashtiring.</div>
+</div>
+<div class="card small" id="log">O‘yin boshlandi...</div>
+</aside>
+</main>
+
+<script src="https://unpkg.com/globe.gl"></script>
+<script>
+const $=id=>document.getElementById(id);
+let showTroops=localStorage.getItem('wd_troops')!=='0';
+let S=null,ws=null,layers={},centers={},feats=[],selectedName=null,hoverName=null,inGame=false,focused=false,rings=[],lastSig='';
+let myName=localStorage.getItem('wd_name')||'';
+let myRoom=localStorage.getItem('wd_room');myRoom=myRoom===null?null:+myRoom;
+let savedCountry=localStorage.getItem('wd_country')||'';
+
+const names=()=>Object.keys(layers);
+const nm=f=>f.properties.ADMIN||f.properties.NAME||f.properties.name||'Unknown';
+const me=()=>S&&myName&&S.players[myName];
+const myC=()=>me()?me().country:null;
+const ctl=n=>(S&&S.owner[n])||n;
+const isP=n=>!!myC()&&ctl(n)===myC();
+const isA=n=>!!(S&&S.ai)&&ctl(n)===S.ai.country;
+const isF=n=>!!(S&&S.owner[n])&&!isP(n)&&!isA(n);
+const owned=n=>isP(n)||isA(n)||isF(n);
+const g=n=>(S&&S.gar[n])??(220+(n.length%7)*120);
+const cnt=f=>names().filter(f).length;
+const price=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return 1500+(h%9)*650};
+const who=c=>{const p=S&&Object.values(S.players).find(x=>x.country===c);return p?p.name:(S&&S.ai&&S.ai.country===c?'AI':c)};
+const hue=n=>{let h=0;for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return h%360};
+function log(t){$('log').innerHTML=t+'<br>'+$('log').innerHTML}
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+
+// ---------- 3D globus ----------
+const capColor=f=>{const n=nm(f);
+ return isP(n)?'rgba(230,180,40,.95)':isA(n)?'rgba(200,40,40,.95)':isF(n)?'rgba(40,150,220,.92)':'hsla('+hue(n)+',60%,45%,.75)'};
+const strokeColor=f=>{const n=nm(f);
+ return n===selectedName?'#fff16a':isP(n)?'#ffe27a':isA(n)?'#ff8a8a':isF(n)?'#9be0ff':'#0b1620'};
+const altitude=f=>{const n=nm(f);
+ return n===selectedName?.07:n===hoverName?.05:owned(n)?.035:.012};
+const label=f=>{const n=nm(f);
+ return '<div style="background:#10283dee;padding:6px 9px;border-radius:8px;font:12px Arial;color:#fff"><b>'+n+'</b><br>'+
+  (owned(n)?who(ctl(n)):'Mustaqil')+' · 🪖 '+Math.round(g(n))+'</div>'};
+
+const mapEl=$('map');
+const world=Globe()(mapEl)
+ .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-dark.jpg')
+ .backgroundColor('#07111d')
+ .atmosphereColor('#4fc3f7')
+ .polygonCapColor(capColor)
+ .polygonSideColor(()=>'rgba(0,0,0,.35)')
+ .polygonStrokeColor(strokeColor)
+ .polygonAltitude(altitude)
+ .polygonLabel(label)
+ .onPolygonClick(d=>{if(d){selectedName=nm(d);refresh()}})
+ .onPolygonHover(d=>{const n=d?nm(d):null;if(n!==hoverName){hoverName=n;refresh()}})
+ .htmlLat('lat').htmlLng('lng').htmlAltitude(.04)
+ .htmlElement(d=>{
+  const el=document.createElement('div');
+  el.innerHTML='<div class="troop-badge '+d.cls+'">🪖<span class="troop-count">'+Math.round(d.c)+'</span></div>';
+  return el;
+ })
+ .ringLat('lat').ringLng('lng')
+ .ringColor(()=>t=>'rgba(255,90,60,'+(1-t)+')')
+ .ringMaxRadius(6).ringPropagationSpeed(4).ringRepeatPeriod(700);
+function fit(){world.width(mapEl.clientWidth).height(mapEl.clientHeight)}
+window.addEventListener('resize',fit);fit();
+world.pointOfView({lat:30,lng:60,altitude:2.4});
+
+function focus(n,alt){const c=centers[n];if(c)world.pointOfView({lat:c.lat,lng:c.lng,altitude:alt},900)}
+function flash(n){
+ const c=centers[n];if(!c)return;
+ const r={lat:c.lat,lng:c.lng};rings.push(r);world.ringsData(rings.slice());
+ setTimeout(()=>{rings=rings.filter(x=>x!==r);world.ringsData(rings.slice())},1600);
+}
+function drawMarks(){
+ if(!S||!showTroops){world.htmlElementsData([]);return}
+ world.htmlElementsData(Object.keys(S.owner).filter(n=>centers[n]).map(n=>({
+  lat:centers[n].lat,lng:centers[n].lng,c:g(n),cls:isA(n)?'ai':isP(n)?'':'ally'})));
+}
+function featureCenter(f){
+ const gm=f.geometry,polys=gm.type==='Polygon'?[gm.coordinates]:gm.coordinates;
+ let best=null,ba=-1;
+ for(const p of polys){
+  let a=1e9,b=-1e9,c=1e9,d=-1e9;
+  for(const [x,y] of p[0]){if(x<a)a=x;if(x>b)b=x;if(y<c)c=y;if(y>d)d=y}
+  const area=(b-a)*(d-c);
+  if(area>ba){ba=area;best={lng:(a+b)/2,lat:(c+d)/2}}
+ }
+ return best;
+}
+
+// ---------- interfeys ----------
+function update(){
+ if(!S)return;
+ const p=me();
+ $('money').textContent=p?p.money.toLocaleString('uz-UZ'):0;
+ $('soldiers').textContent=p?p.soldiers:0;
+ $('pc').textContent=cnt(isP);
+ $('ac').textContent=cnt(isA);
+ $('asol').textContent=S.ai?S.ai.sold:0;
+ $('plist').innerHTML=Object.values(S.players).map(x=>
+  (x.name===myName?'🟡 ':'🔵 ')+x.name+' ('+x.country+') — '+cnt(n=>ctl(n)===x.country)+' hudud'+(x.dead?' ☠️':'')).join('<br>')||'Hali hech kim yo‘q';
+}
+function refresh(force){
+ const n=selectedName;
+ const sig=JSON.stringify([S&&S.owner,S&&S.ai&&S.ai.country,myC(),selectedName,hoverName]);
+ if((force||sig!==lastSig)&&feats.length){lastSig=sig;world.polygonsData(feats.slice())}
+ drawMarks();update();
+ $('qinfo').textContent=n?'📍 '+n+' · 💵 '+price(n).toLocaleString('uz-UZ')+' · 🪖 '+Math.round(g(n)):'📍 Davlat tanlanmagan';
+ if(n){
+  $('selected').textContent=n;
+  $('details').textContent=(owned(n)?'Egasi: '+who(ctl(n)):'Mustaqil davlat')+' · Qo‘shin: '+Math.round(g(n));
+  $('price').textContent='Narxi: '+price(n).toLocaleString('uz-UZ');
+ }
+}
+
+const LV={easy:'😊',medium:'😐',hard:'😈'};
+function renderRooms(list){
+ $('rlist').innerHTML='';
+ list.forEach(r=>{
+  const b=document.createElement('button');b.className='rbtn';
+  b.innerHTML='<span>Server '+(r.id+1)+(r.over?' 🏁':'')+'</span><span>'+r.n+'/'+r.max+(r.n>=r.max?' to‘la':' 👥')+' '+LV[r.level]+'</span>';
+  b.onclick=()=>enterRoom(r.id);$('rlist').appendChild(b);
+ });
+}
+function enterRoom(i){
+ myRoom=i;localStorage.setItem('wd_room',i);S=null;focused=false;
+ send({t:'enter',room:i});
+ $('rname').textContent='Server '+(i+1);
+ $('lobby').style.display='none';$('menu').style.display='flex';refresh(true);
+}
+function backToLobby(){
+ send({t:'lobby'});
+ myRoom=null;myName='';savedCountry='';inGame=false;S=null;selectedName=null;focused=false;
+ ['wd_room','wd_name','wd_country'].forEach(k=>localStorage.removeItem(k));
+ $('rname').textContent='';$('banner').style.display='none';
+ $('menu').style.display='none';$('lobby').style.display='flex';refresh(true);
+}
+
+// ---------- tarmoq ----------
+function onState(m){
+ S=m;
+ if(me()){
+  inGame=true;$('menu').style.display='none';$('lobby').style.display='none';
+  localStorage.setItem('wd_name',myName);localStorage.setItem('wd_country',me().country);
+  if(!selectedName)selectedName=me().country;
+  if(!focused){focused=true;focus(me().country,1.8)}
+ }else if(inGame){
+  inGame=false;myName='';savedCountry='';focused=false;
+  localStorage.removeItem('wd_name');localStorage.removeItem('wd_country');
+  $('menu').style.display='flex';
+ }
+ $('level').value=S.level;
+ $('banner').style.display=S.over?'flex':'none';
+ if(S.over)$('bannerText').textContent=S.over;
+ refresh();
+}
+const lstat=t=>{$('lstat').textContent=t};
+function connect(){
+ if(location.protocol!=='http:'&&location.protocol!=='https:'){
+  lstat('⚠️ Bu fayl serverda emas. O‘yinni Render havolasi (https://...onrender.com) orqali oching.');return;
+ }
+ lstat('Serverga ulanmoqda... (uxlab qolgan bo‘lsa 1 daqiqagacha kuting)');
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ ws.onopen=()=>{
+  $('conn').textContent='🟢';lstat('');
+  send({t:'map',list:names().map(n=>({n,lat:centers[n].lat,lng:centers[n].lng}))});
+  if(myRoom!==null){
+   send({t:'enter',room:myRoom});
+   $('rname').textContent='Server '+(myRoom+1);
+   $('lobby').style.display='none';
+   if(myName&&savedCountry)send({t:'join',name:myName,country:savedCountry});
+   else $('menu').style.display='flex';
+  }
+ };
+ ws.onmessage=e=>{
+  const m=JSON.parse(e.data);
+  if(m.t==='state')onState(m);
+  else if(m.t==='rooms'){renderRooms(m.list);lstat('')}
+  else if(m.t==='log')log(m.m);
+  else if(m.t==='flash')flash(m.n);
+  else if(m.t==='err'){$('joinErr').textContent=m.m;if(!inGame)myName=''}
+ };
+ ws.onclose=()=>{$('conn').textContent='🔴';lstat('Server bilan aloqa yo‘q, qayta ulanmoqda...');setTimeout(connect,2000)};
+}
+
+// ---------- tugmalar ----------
+$('join').onclick=()=>{
+ const name=$('pname').value.trim();
+ if(!name){$('joinErr').textContent='Ism kiriting';return}
+ myName=name;savedCountry=$('myCountry').value;
+ $('joinErr').textContent='';
+ send({t:'join',name,country:savedCountry});
+};
+$('attack').onclick=()=>selectedName&&send({t:'attack',n:selectedName});
+$('buy').onclick=()=>selectedName&&send({t:'buy',n:selectedName,dip:false});
+$('dip').onclick=()=>selectedName&&send({t:'buy',n:selectedName,dip:true});
+$('train').onclick=()=>send({t:'train'});
+$('level').onchange=()=>send({t:'level',v:$('level').value});
+$('again').onclick=()=>send({t:'newgame'});
+$('leave').onclick=backToLobby;
+$('backLobby').onclick=backToLobby;
+$('q_attack').onclick=()=>$('attack').click();
+$('q_buy').onclick=()=>$('buy').click();
+$('q_dip').onclick=()=>$('dip').click();
+$('q_train').onclick=()=>$('train').click();
+$('q_troops').onclick=()=>$('toggleTroops').click();
+$('q_home').onclick=()=>{const c=myC();if(c)focus(c,1.8)};
+$('q_sel').onclick=()=>{if(selectedName)focus(selectedName,1.5)};
+function troopBtn(){
+ $('q_troops').classList.toggle('off',!showTroops);
+ $('toggleTroops').textContent=showTroops?'👁 Askarlar: ko‘rinadi':'🚫 Askarlar: yashirin';
+}
+$('toggleTroops').onclick=()=>{
+ showTroops=!showTroops;localStorage.setItem('wd_troops',showTroops?'1':'0');
+ troopBtn();drawMarks();
+};
+troopBtn();
+$('pname').value=myName;
+
+// ---------- xarita ma'lumoti ----------
+const URLS=[
+ 'https://unpkg.com/globe.gl/example/datasets/ne_110m_admin_0_countries.geojson',
+ 'https://raw.githubusercontent.com/vasturiano/globe.gl/master/example/datasets/ne_110m_admin_0_countries.geojson',
+ 'https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson'
+];
+async function loadGeo(){
+ for(const u of URLS){try{const r=await fetch(u);if(r.ok)return await r.json()}catch(e){}}
+ throw Error('geo');
+}
+loadGeo().then(data=>{
+ feats=data.features.filter(f=>nm(f)!=='Antarctica'&&f.geometry);
+ feats.forEach(f=>{const n=nm(f);layers[n]=f;centers[n]=featureCenter(f)});
+ $('myCountry').innerHTML=names().sort().map(n=>'<option>'+n+'</option>').join('');
+ $('myCountry').value=names().includes(savedCountry)?savedCountry:(layers.Uzbekistan?'Uzbekistan':names()[0]);
+ $('join').disabled=false;$('join').textContent='▶ O‘yinga kirish';
+ refresh(true);
+ connect();
+}).catch(()=>{$('join').textContent='Xarita yuklanmadi. Internetni tekshiring.'});
+</script>
+</body>
+</html>

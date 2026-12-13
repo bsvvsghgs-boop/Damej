@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Damej Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07111d;color:#fff;font-family:Arial;padding:10px;font-size:14px}
+h1{font-size:18px;margin:6px 0}
+.card{background:#1a3046;border:1px solid #31516b;border-radius:12px;padding:10px;margin:10px 0}
+button,select,input{padding:9px;margin:3px 0;border:0;border-radius:8px;font-size:14px;font-weight:bold}
+input,select{background:#0c1b2a;color:#fff;width:100%}
+button{background:#187e9d;color:#fff}
+button.red{background:#d83c4c}button.gray{background:#555}button.green{background:#2e8b57}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.row>input{flex:1;min-width:110px;width:auto}
+details{background:#1a3046;border:1px solid #31516b;border-radius:12px;margin:8px 0;padding:8px}
+summary{font-weight:bold;cursor:pointer;padding:4px}
+.pl{background:#10283d;border-radius:9px;padding:8px;margin:6px 0}
+.small{font-size:12px;color:#b5c9d8}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+#err{color:#ff8a8a;min-height:18px}
+</style>
+</head>
+<body>
+<h1>🛠 Damej — Admin</h1>
+<div class="card" id="login">
+<input id="pw" type="password" placeholder="Admin paroli" autocomplete="current-password">
+<button class="green" id="go" style="width:100%">Kirish</button>
+<div id="err"></div>
+</div>
+<div id="app" style="display:none">
+<div class="card">
+<b>📢 Hamma serverlarga e'lon</b>
+<div class="row"><input id="annAll" maxlength="200" placeholder="Matn..."><button id="annAllBtn">Yuborish</button></div>
+</div>
+<div class="card">
+<b>🚫 Bloklangan / 🔇 jim qilinganlar</b>
+<div class="row"><input id="nmIn" maxlength="16" placeholder="O'yinchi ismi">
+<button class="red" id="banBtn">Bloklash</button><button class="gray" id="muteBtn">Jim</button></div>
+<div id="lists" class="small"></div>
+</div>
+<div id="rooms"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const h=(tag,props,...kids)=>{
+ const e=document.createElement(tag);
+ for(const k in (props||{})){
+  if(k==='class')e.className=props[k];
+  else if(k.startsWith('on'))e[k]=props[k];
+  else e.setAttribute(k,props[k]);
+ }
+ kids.flat().forEach(x=>e.append(x&&x.nodeType?x:document.createTextNode(x==null?'':x)));
+ return e;
+};
+let ws=null,names=[],cards={},rendered=false;
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+function connect(){
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ ws.onopen=()=>{const pw=sessionStorage.getItem('adm_pw');if(pw)send({t:'alogin',pw})};
+ ws.onmessage=e=>{
+  const m=JSON.parse(e.data);
+  if(m.t==='a_ok'){$('login').style.display='none';$('app').style.display='block';$('err').textContent=''}
+  else if(m.t==='a_err'){sessionStorage.removeItem('adm_pw');$('login').style.display='block';$('err').textContent=m.m}
+  else if(m.t==='a_hello'){names=m.names||[]}
+  else if(m.t==='a_over')render(m);
+ };
+ ws.onclose=()=>setTimeout(connect,2000);
+}
+$('go').onclick=()=>{const pw=$('pw').value;sessionStorage.setItem('adm_pw',pw);send({t:'alogin',pw})};
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+$('annAllBtn').onclick=()=>{const t=$('annAll').value.trim();if(t){send({t:'a_announce',room:'all',text:t});$('annAll').value=''}};
+$('banBtn').onclick=()=>{const n=$('nmIn').value.trim();if(n&&confirm(n+' bloklansinmi?')){send({t:'a_ban',name:n});$('nmIn').value=''}};
+$('muteBtn').onclick=()=>{const n=$('nmIn').value.trim();if(n){send({t:'a_mute',name:n});$('nmIn').value=''}};
+
+function buildCard(r){
+ const c={};
+ c.sum=h('summary',{});
+ const lv=h('select',{},h('option',{value:'easy'},'😊 Oson'),h('option',{value:'medium'},'😐 O‘rta'),h('option',{value:'hard'},'😈 Qiyin'));
+ lv.onchange=()=>send({t:'a_level',room:r,v:lv.value});
+ c.lv=lv;
+ c.pause=h('button',{class:'gray'},'⏸ To‘xtatish');
+ c.pause.onclick=()=>send({t:'a_pause',room:r,v:!c.paused});
+ const rs=h('button',{class:'red'},'🔄 Qayta boshlash');
+ rs.onclick=()=>{if(confirm('Server '+(r+1)+' qayta boshlansinmi?'))send({t:'a_restart',room:r})};
+ const cc=h('button',{class:'gray'},'🧹 Chatni tozalash');
+ cc.onclick=()=>send({t:'a_clearchat',room:r});
+ const ann=h('input',{maxlength:'200',placeholder:'Shu serverga e‘lon...'});
+ const annB=h('button',{},'📢');
+ annB.onclick=()=>{if(ann.value.trim()){send({t:'a_announce',room:r,text:ann.value.trim()});ann.value=''}};
+ c.pl=h('div',{});
+ c.ais=h('div',{class:'small'});
+ // hudud formasi
+ c.country=h('input',{list:'cl',placeholder:'Davlat (inglizcha nom)'});
+ c.owner=h('select',{});
+ c.gar=h('input',{type:'number',placeholder:'Qo‘shin (ixtiyoriy)'});
+ c.price=h('input',{type:'number',placeholder:'Narx (ixtiyoriy, 0 = oddiy)'});
+ const ap=h('button',{class:'green'},'Qo‘llash');
+ ap.onclick=()=>{
+  if(!c.country.value.trim())return;
+  send({t:'a_terr',room:r,country:c.country.value.trim(),owner:c.owner.value,gar:c.gar.value,price:c.price.value});
+ };
+ c.el=h('details',{},c.sum,
+  h('div',{class:'row'},lv,c.pause,rs,cc),
+  h('div',{class:'row'},ann,annB),
+  h('b',{},'👥 O‘yinchilar'),c.pl,c.ais,
+  h('b',{},'🗺 Hudud boshqaruvi'),
+  c.country,c.owner,c.gar,c.price,ap);
+ return c;
+}
+function render(m){
+ if(!rendered){
+  rendered=true;
+  const dl=h('datalist',{id:'cl'});document.body.append(dl);
+  m.rooms.forEach(r=>{cards[r.id]=buildCard(r.id);$('rooms').append(cards[r.id].el)});
+ }
+ if(names.length&&!document.getElementById('cl').children.length)
+  names.slice().sort().forEach(n=>document.getElementById('cl').append(h('option',{value:n})));
+ m.rooms.forEach(r=>{
+  const c=cards[r.id];if(!c)return;
+  c.paused=r.paused;
+  c.sum.textContent='Server '+(r.id+1)+' — '+r.players.length+'/7 👥 · '+({easy:'😊',medium:'😐',hard:'😈'}[r.level])+
+   (r.paused?' · ⏸':'')+(r.over?' · 🏁 '+r.over:'');
+  if(document.activeElement!==c.lv)c.lv.value=r.level;
+  c.pause.textContent=r.paused?'▶ Davom ettirish':'⏸ To‘xtatish';
+  // o'yinchilar
+  c.pl.replaceChildren(...(r.players.length?r.players.map(p=>{
+   const give=(mn,sd)=>()=>send({t:'a_give',room:r.id,name:p.name,money:mn,soldiers:sd});
+   return h('div',{class:'pl'},
+    h('div',{},h('span',{class:'dot',style:'background:'+(p.online?'#3c3':'#777')}),h('b',{},p.name),' ('+p.country+')'+(p.dead?' ☠️':'')),
+    h('div',{class:'small'},'💰 '+p.money+' · 🪖 '+p.soldiers+' · 🗺 '+p.terr),
+    h('div',{class:'row'},
+     h('button',{onclick:give(1000,0)},'+💰1000'),
+     h('button',{onclick:give(0,500)},'+🪖500'),
+     h('button',{class:'gray',onclick:()=>{
+      const a=prompt('Pul (− bo‘lishi mumkin):','0');if(a===null)return;
+      const b=prompt('Askar (− bo‘lishi mumkin):','0');if(b===null)return;
+      send({t:'a_give',room:r.id,name:p.name,money:+a||0,soldiers:+b||0});
+     }},'✏️'),
+     h('button',{class:'red',onclick:()=>{if(confirm(p.name+' chiqarilsinmi?'))send({t:'a_kick',room:r.id,name:p.name})}},'👢'),
+     h('button',{class:'red',onclick:()=>{if(confirm(p.name+' bloklansinmi?'))send({t:'a_ban',name:p.name})}},'🚫'),
+     h('button',{class:'gray',onclick:()=>send({t:'a_mute',name:p.name})},'🔇')));
+  }):[h('div',{class:'small'},'O‘yinchi yo‘q')]));
+  c.ais.textContent=r.ais.length?'🤖 '+r.ais.map(a=>a.name+' ('+a.country+') '+a.terr+' hudud, 🪖'+a.sold).join(' | '):'';
+  // hudud egasi tanlovi (tanlovni saqlab qolamiz)
+  const key=JSON.stringify([r.players.map(p=>p.name),r.ais.map(a=>a.name)]);
+  if(c.key!==key){
+   const cur=c.owner.value;c.key=key;
+   c.owner.replaceChildren(h('option',{value:''},'⚪ Mustaqil (hech kim)'),
+    ...r.players.map(p=>h('option',{value:p.name},'🟡 '+p.name)),
+    ...r.ais.map(a=>h('option',{value:a.name},'🔴 '+a.name)));
+   c.owner.value=cur;
+  }
+ });
+ $('lists').replaceChildren(
+  h('div',{},'🚫 ',...(m.banned.length?m.banned.map(n=>h('button',{class:'gray',onclick:()=>send({t:'a_unban',name:n})},n+' ✕')):['yo‘q'])),
+  h('div',{},'🔇 ',...(m.muted.length?m.muted.map(n=>h('button',{class:'gray',onclick:()=>send({t:'a_unmute',name:n})},n+' ✕')):['yo‘q'])));
+}
+connect();
+</script>
+</body>
+</html>
